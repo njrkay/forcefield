@@ -1,7 +1,7 @@
 {
   "name": "forcefield",
   "displayName": "Forcefield",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "Stops Claude from running git commands that destroy work: plain force pushes, any force push or deletion on a protected branch, reset --hard, clean -f, discarding all uncommitted changes, deleting unmerged branches, dropping stashes, pruning the reflog, and skipping commit or push hooks. Each block names the safe alternative. Includes a skill for recovering lost commits, stashes and changes. Plain bash hook; nothing leaves your machine.",
   "author": {
     "name": "Karthik Renganathan",

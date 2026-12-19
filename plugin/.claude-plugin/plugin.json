@@ -1,7 +1,7 @@
 {
   "name": "forcefield",
   "displayName": "Forcefield",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "Guides Claude away from git commands that destroy work, and helps get lost work back. One skill gives Claude the rules for force pushes, protected branches, reset --hard, clean -f, discarding changes, deleting branches and stashes, pruning the reflog and skipping hooks, each with the safe command to use instead, and has it ask before anything destructive. Another recovers lost commits, branches, stashes and staged changes with the reflog. Instructions only: the plugin blocks nothing, runs no code of its own, and sends nothing off your machine.",
   "author": {
     "name": "Karthik Renganathan",
