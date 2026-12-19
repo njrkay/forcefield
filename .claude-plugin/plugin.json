@@ -1,0 +1,32 @@
+{
+  "name": "forcefield",
+  "displayName": "Forcefield",
+  "version": "0.1.0",
+  "description": "Stops Claude from running git commands that destroy work: plain force pushes, any force push or deletion on a protected branch, reset --hard, clean -f, discarding all uncommitted changes, deleting unmerged branches, dropping stashes, pruning the reflog, and skipping commit or push hooks. Each block names the safe alternative. Includes a skill for recovering lost commits, stashes and changes. Plain bash hook; nothing leaves your machine.",
+  "author": {
+    "name": "Karthik Renganathan",
+    "url": "https://github.com/njrkay"
+  },
+  "homepage": "https://github.com/njrkay/forcefield",
+  "repository": "https://github.com/njrkay/forcefield",
+  "documentationUrl": "https://github.com/njrkay/forcefield/blob/main/README.md",
+  "supportUrl": "https://github.com/njrkay/forcefield/issues",
+  "privacyPolicyUrl": "https://github.com/njrkay/forcefield/blob/main/PRIVACY.md",
+  "termsOfServiceUrl": "https://github.com/njrkay/forcefield/blob/main/LICENSE",
+  "license": "MIT",
+  "keywords": ["git", "safety", "force-push", "guardrails", "version-control", "recovery", "reflog", "hooks", "devops"],
+  "userConfig": {
+    "enabled": {
+      "type": "boolean",
+      "title": "Block destructive git commands",
+      "description": "When on, a hook blocks git commands that destroy work in Claude Code and Cowork. Turn off to keep only the recovery skill.",
+      "default": true
+    },
+    "protected_branches": {
+      "type": "string",
+      "title": "Protected branches",
+      "description": "Space- or comma-separated branch names or glob patterns. Force pushes and remote deletes are always blocked on these. Default: main master trunk develop development production prod staging stable release release/* release-* releases/* hotfix/*",
+      "default": "main master trunk develop development production prod staging stable release release/* release-* releases/* hotfix/*"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+# CI only. Nothing in this workflow runs when the plugin is installed or used.
+name: test
+on:
+  push:
+  pull_request:
+defaults:
+  run:
+    shell: bash
+jobs:
+  hook:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hook scenarios (default bash)
+        run: bash tests/test_hook.sh
+      - name: Hook scenarios (macOS system bash 3.2)
+        if: runner.os == 'macOS'
+        run: /bin/bash tests/test_hook.sh
+  submission:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Directory pre-submission rules
+        run: python3 tests/check_submission.py

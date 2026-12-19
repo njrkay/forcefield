@@ -1,0 +1,17 @@
+{
+  "description": "Forcefield: blocks git commands that destroy work (plain force pushes, force pushes to protected branches, reset --hard, clean -f, discarding all changes, deleting unmerged branches, dropping stashes, pruning the reflog, skipping hooks). Turn off with the plugin's enabled option.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/forcefield.sh\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}
