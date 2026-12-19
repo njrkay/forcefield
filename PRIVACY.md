@@ -3,6 +3,11 @@
 Forcefield runs on your machine and collects nothing. There is no telemetry, no account and no
 service behind it: the plugin makes no network requests.
 
+This policy covers both editions. The directory edition (the `plugin/` folder) is Markdown
+instructions only: it contains no code, so it reads, writes and sends nothing itself. When its
+skills apply, Claude runs ordinary git commands in your repository as your permission settings
+allow. The rest of this page is about the hook in the full edition (the repository root).
+
 ## What it reads
 
 - The command Claude is about to run in the Bash tool and its working directory, from the hook

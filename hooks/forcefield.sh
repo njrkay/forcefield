@@ -121,10 +121,12 @@ tokenize() {
   # Split $1 into shell words without expanding anything: TOKENS=(...). Quotes and backslash
   # escapes are removed. Command separators (; & | ( ) newline backtick and the opener of a
   # command substitution) become the token @SEP@; a redirection operator becomes @REDIR@ and the
-  # word after it is its target. Comments and here-document bodies are skipped.
-  local s=$1 n=${#1} i=0 j m win c c2 state=N w="" inw=0 hdword=0 hdpend="" hdpdash=0
-  local hddelim="" hddash=0 hdline=""
-  TOKENS=()
+  # word after it is its target. Comments and here-document bodies are skipped, except that the
+  # text of every command substitution inside double quotes or an unquoted here-document body is
+  # collected in SUBST, because the shell runs it.
+  local s=$1 n=${#1} i=0 j m win c c2 state=N w="" inw=0 wq=0 hdword=0 hdpend="" hdpdash=0
+  local hddelim="" hddash=0 hdline="" hdpq=0 hdq=0 hdstart=0 dqstart=0
+  TOKENS=(); SUBST=()
   while [ "$i" -lt "$n" ]; do
     win=${s:i:512}; m=${#win}; j=0
     while [ "$j" -lt "$m" ]; do
@@ -134,7 +136,10 @@ tokenize() {
         H)
           if [ "$c" = "$NL" ]; then
             if [ "$hddash" -eq 1 ]; then hdline=${hdline#"${hdline%%[!$TAB]*}"}; fi
-            [ "$hdline" = "$hddelim" ] && state=N
+            if [ "$hdline" = "$hddelim" ]; then
+              state=N
+              [ "$hdq" -eq 0 ] && extract_subst "${s:hdstart:$((i+j-hdstart))}"
+            fi
             hdline=""
           else
             hdline="$hdline$c"
@@ -147,7 +152,9 @@ tokenize() {
           if [ "$c" = "'" ]; then state=N; else w="$w$c"; fi
           continue ;;
         D)
-          if [ "$c" = '"' ]; then state=N
+          if [ "$c" = '"' ]; then
+            state=N
+            extract_subst "${s:dqstart:$((i+j-1-dqstart))}"
           elif [ "$c" = "$BACKSLASH" ]; then
             case "$c2" in
               '"'|'$'|'`') w="$w$c2"; j=$((j+1)) ;;
@@ -165,7 +172,9 @@ tokenize() {
           endword ;;
         "$NL")
           endword; TOKENS+=("@SEP@")
-          if [ -n "$hdpend" ]; then state=H; hddelim=$hdpend; hddash=$hdpdash; hdpend=""; hdline=""; fi ;;
+          if [ -n "$hdpend" ]; then
+            state=H; hddelim=$hdpend; hddash=$hdpdash; hdq=$hdpq; hdpend=""; hdline=""; hdstart=$((i+j))
+          fi ;;
         ';'|'|'|'('|')'|'`')
           endword; TOKENS+=("@SEP@") ;;
         '&')
@@ -199,12 +208,12 @@ tokenize() {
             if [ "$j" -lt "$m" ]; then c2=${win:j:1}; else c2=${s:$((i+j)):1}; fi
           done ;;
         "'")
-          state=S; inw=1 ;;
+          state=S; inw=1; wq=1 ;;
         '"')
-          state=D; inw=1 ;;
+          state=D; inw=1; wq=1; dqstart=$((i+j)) ;;
         "$BACKSLASH")
           if [ "$c2" = "$NL" ]; then j=$((j+1))
-          elif [ -n "$c2" ]; then w="$w$c2"; inw=1; j=$((j+1))
+          elif [ -n "$c2" ]; then w="$w$c2"; inw=1; wq=1; j=$((j+1))
           fi ;;
         '#')
           if [ "$inw" -eq 0 ]; then state=C; else w="$w$c"; fi ;;
@@ -225,28 +234,73 @@ tokenize() {
     i=$((i+j))
   done
   endword
+  # an unterminated double quote or here-document still runs what it holds
+  case "$state" in
+    D) extract_subst "${s:dqstart}" ;;
+    H) [ "$hdq" -eq 0 ] && extract_subst "${s:hdstart}" ;;
+  esac
+  return 0
 }
 
 endword() {
   if [ "$inw" -eq 1 ]; then
-    if [ "$hdword" -eq 1 ]; then hdpend=$w; hdword=0
+    if [ "$hdword" -eq 1 ]; then hdpend=$w; hdpq=$wq; hdword=0
     else TOKENS+=("$w")
     fi
   fi
-  w=""; inw=0
+  w=""; inw=0; wq=0
+}
+
+extract_subst() {
+  # $1 = text in which the shell still expands command substitutions (the inside of double
+  # quotes, or an unquoted here-document body). Appends the text of each dollar-paren or
+  # backquote substitution in it to SUBST. Arithmetic (two opening parens) is not a command.
+  local s=$1 n=${#1} i=0 j m win c c2 c3 mode=N depth=0 start=0 esc=0
+  case "$s" in *'$'*|*'`'*) ;; *) return 0 ;; esac
+  while [ "$i" -lt "$n" ]; do
+    win=${s:i:512}; m=${#win}; j=0
+    while [ "$j" -lt "$m" ]; do
+      c=${win:j:1}; j=$((j+1))
+      if [ "$esc" -eq 1 ]; then esc=0; continue; fi
+      if [ "$c" = "$BACKSLASH" ]; then esc=1; continue; fi
+      case "$mode" in
+        N)
+          if [ "$c" = '`' ]; then mode=B; start=$((i+j))
+          elif [ "$c" = '$' ]; then
+            if [ "$j" -lt "$m" ]; then c2=${win:j:1}; else c2=${s:$((i+j)):1}; fi
+            if [ $((j+1)) -lt "$m" ]; then c3=${win:$((j+1)):1}; else c3=${s:$((i+j+1)):1}; fi
+            if [ "$c2" = '(' ] && [ "$c3" != '(' ]; then mode=P; depth=1; j=$((j+1)); start=$((i+j)); fi
+          fi ;;
+        P)
+          if [ "$c" = '(' ]; then depth=$((depth+1))
+          elif [ "$c" = ')' ]; then
+            depth=$((depth-1))
+            if [ "$depth" -eq 0 ]; then SUBST+=("${s:start:$((i+j-1-start))}"); mode=N; fi
+          fi ;;
+        B)
+          if [ "$c" = '`' ]; then SUBST+=("${s:start:$((i+j-1-start))}"); mode=N; fi ;;
+      esac
+    done
+    i=$((i+j))
+  done
+  [ "$mode" = N ] || SUBST+=("${s:start}")
+  return 0
 }
 
 # ---------------------------------------------------------------- walking simple commands
 analyze_string() {
   # $1 = command text, $2 = depth. Splits it and hands each simple command to handle_simple.
   local text=$1 depth=$2 t skip=0
-  local -a toks cmd
+  local -a toks cmd subs
   [ "$depth" -gt 4 ] && return 0
   tokenize "$text"
   toks=(${TOKENS[@]+"${TOKENS[@]}"})
+  subs=(${SUBST[@]+"${SUBST[@]}"})
   cmd=()
   for t in ${toks[@]+"${toks[@]}"}; do
-    if [ "$skip" -eq 1 ]; then skip=0; continue; fi
+    # a redirection's target is skipped, unless it is a command substitution or a process
+    # substitution, which shows up as a separator
+    if [ "$skip" -eq 1 ]; then skip=0; [ "$t" = "@SEP@" ] || continue; fi
     case "$t" in
       @SEP@) [ "${#cmd[@]}" -gt 0 ] && handle_simple "$depth" "${cmd[@]}"; cmd=() ;;
       @REDIR@) skip=1 ;;
@@ -254,6 +308,9 @@ analyze_string() {
     esac
   done
   [ "${#cmd[@]}" -gt 0 ] && handle_simple "$depth" "${cmd[@]}"
+  for t in ${subs[@]+"${subs[@]}"}; do
+    analyze_string "$t" $((depth+1))
+  done
   return 0
 }
 
@@ -267,7 +324,7 @@ is_assignment() {
 handle_simple() {
   local depth=$1; shift
   local base joined first
-  ASSIGNMENTS=""
+  ASSIGNMENTS=$EXPORTED
   while [ $# -gt 0 ]; do
     base=${1##*/}; base=${base%.exe}
     case "$base" in
@@ -346,6 +403,14 @@ handle_simple() {
           esac
         done
         joined="$*"; [ -n "$joined" ] && analyze_string "$joined" $((depth+1)); return 0 ;;
+      export)
+        # remembered for the rest of the command line (HUSKY=0 for a later git commit)
+        shift
+        while [ $# -gt 0 ]; do
+          is_assignment "$1" && EXPORTED="$EXPORTED ${1%%=*}=${1#*=} "
+          shift
+        done
+        return 0 ;;
       cd|pushd)
         shift
         [ "${1:-}" = "--" ] && shift
@@ -455,6 +520,13 @@ check_git() {
   case "$sub" in
     push) rule_push "$dir" "$@" ;;
     commit) rule_commit "$@" ;;
+    merge|rebase|pull|am)
+      for a in "$@"; do
+        case "$a" in
+          --) break ;;
+          --no-verify) deny "forcefield: blocked git $sub --no-verify, which skips the repository's hooks. Fix whatever the hooks report instead. $TAIL" ;;
+        esac
+      done ;;
     reset) rule_reset "$@" ;;
     clean) rule_clean "$@" ;;
     checkout) rule_checkout "$@" ;;
@@ -543,7 +615,7 @@ rule_push() {
 
   # destinations named in refspecs (the first positional word is the remote)
   local -a dests
-  local r src dst plus anyplus=0 n_ref=0 cur
+  local r src dst plus anyplus=0 n_ref=0 cur wild=0
   dests=()
   local k=0
   for r in ${pos[@]+"${pos[@]}"}; do
@@ -553,6 +625,12 @@ rule_push() {
     plus=0
     case "$r" in +*) plus=1; anyplus=1; r=${r#+} ;; esac
     case "$r" in
+      :|*'*'*)
+        # the matching refspec, or a wildcard: may update every branch, protected ones included
+        case "$r" in
+          :?*) deny "forcefield: blocked deleting remote branches by pattern ($r). Delete the branches you mean by name. $TAIL" ;;
+        esac
+        wild=1 ;;
       :*) dst=${r#:}; dests+=("DEL:$dst") ;;
       *:*) dst=${r#*:}; dests+=("$plus:$dst") ;;
       *) dests+=("$plus:$r") ;;
@@ -582,15 +660,17 @@ rule_push() {
         deny "forcefield: blocked a force push to the protected branch $name. Rewriting a shared branch's history breaks everyone who has pulled it. Push a new branch and open a pull request instead. $TAIL"
       fi
       if [ "$lease" -eq 0 ]; then
-        deny "forcefield: blocked a plain force push to $name. Use git push --force-with-lease (it refuses to overwrite commits someone else pushed in the meantime) instead of --force or a + refspec. $TAIL"
+        deny "forcefield: blocked a plain force push to $name. Use git push --force-with-lease --force-if-includes instead of --force or a + refspec: the lease refuses if the remote branch moved since you last fetched it, and --force-if-includes also refuses if a background fetch brought in commits you have not integrated. $TAIL"
       fi
     fi
   done
-  if [ "$all" -eq 1 ] && { [ "$force" -eq 1 ] || [ "$lease" -eq 1 ] || [ "$anyplus" -eq 1 ]; }; then
-    deny "forcefield: blocked a force push of all branches, which would rewrite protected branches too. Push the one branch you mean with --force-with-lease. $TAIL"
+  if [ "$all" -eq 1 ] || [ "$wild" -eq 1 ]; then
+    if [ "$force" -eq 1 ] || [ "$lease" -eq 1 ] || [ "$anyplus" -eq 1 ]; then
+      deny "forcefield: blocked a force push of all or matching branches, which would rewrite protected branches too. Push the one branch you mean with --force-with-lease. $TAIL"
+    fi
   fi
-  if [ "$all" -eq 1 ] && [ "$delete" -eq 1 ]; then
-    deny "forcefield: blocked git push --all --delete. $TAIL"
+  if { [ "$all" -eq 1 ] || [ "$wild" -eq 1 ]; } && [ "$delete" -eq 1 ]; then
+    deny "forcefield: blocked a push that deletes all or matching remote branches. Delete the branches you mean by name. $TAIL"
   fi
   return 0
 }
@@ -625,7 +705,7 @@ rule_reset() {
     case "$a" in
       --) return 0 ;;
       --hard)
-        deny "forcefield: blocked git reset --hard. It throws away every uncommitted change in the working tree and the index, with no way to get them back. To keep them, run git stash push --include-untracked first; to move the branch without touching files, use git reset --soft or git reset --keep. $TAIL" ;;
+        deny "forcefield: blocked git reset --hard. It throws away every uncommitted change in the working tree and the index, with no way to get them back. To keep them, run git stash push --include-untracked first; or use git reset --keep, which keeps local changes and refuses if the reset would overwrite them; or git reset --soft to move the branch without touching any file. $TAIL" ;;
     esac
   done
   return 0
@@ -657,8 +737,13 @@ broad_path() {
 }
 
 rule_checkout() {
-  local a seen_dd=0 force=0
+  local a seen_dd=0 force=0 want_b=0
   for a in "$@"; do
+    if [ "$want_b" -eq 1 ]; then
+      want_b=0
+      is_protected "$a" && deny "forcefield: blocked git checkout -B $a, which resets the protected branch $a and can orphan its commits. Check it out without -B, or create a new branch with -b. $TAIL"
+      continue
+    fi
     if [ "$seen_dd" -eq 1 ]; then
       broad_path "$a" && deny "forcefield: blocked git checkout -- $a, which discards every uncommitted change under it. Run git stash push --include-untracked to set the changes aside instead, or restore single files by name. $TAIL"
       continue
@@ -666,8 +751,9 @@ rule_checkout() {
     case "$a" in
       --) seen_dd=1 ;;
       -f|--force|--discard-changes) force=1 ;;
+      -B) want_b=1 ;;
       --*) ;;
-      -*) short_has "$a" f && force=1 ;;
+      -*) short_has "$a" f && force=1; short_has "$a" B && want_b=1 ;;
       *) broad_path "$a" && deny "forcefield: blocked git checkout $a, which discards every uncommitted change under it. Run git stash push --include-untracked to set the changes aside instead, or restore single files by name. $TAIL" ;;
     esac
   done
@@ -676,12 +762,13 @@ rule_checkout() {
 }
 
 rule_restore() {
-  local a staged=0 worktree=0 hit=""
+  local a staged=0 worktree=0 hit="" skip=0
   for a in "$@"; do
+    if [ "$skip" -eq 1 ]; then skip=0; continue; fi
     case "$a" in
       -S|--staged) staged=1 ;;
       -W|--worktree) worktree=1 ;;
-      -s|--source) ;;
+      -s|--source) skip=1 ;;
       --*) ;;
       -*) short_has "$a" S && staged=1; short_has "$a" W && worktree=1 ;;
       *) broad_path "$a" && hit=$a ;;
@@ -693,11 +780,19 @@ rule_restore() {
 }
 
 rule_switch() {
-  local a
+  local a want_c=0
   for a in "$@"; do
+    if [ "$want_c" -eq 1 ]; then
+      want_c=0
+      is_protected "$a" && deny "forcefield: blocked git switch -C $a, which resets the protected branch $a and can orphan its commits. Switch to it without -C, or create a new branch with -c. $TAIL"
+      continue
+    fi
     case "$a" in
       -f|--force|--discard-changes)
         deny "forcefield: blocked git switch $a, which throws away uncommitted changes to switch branches. Commit or stash them first. $TAIL" ;;
+      -C|--force-create) want_c=1 ;;
+      --force-create=*)
+        is_protected "${a#*=}" && deny "forcefield: blocked git switch $a, which resets the protected branch ${a#*=} and can orphan its commits. $TAIL" ;;
       --) break ;;
     esac
   done
@@ -705,7 +800,7 @@ rule_switch() {
 }
 
 rule_branch() {
-  local a del=0 force=0 move=0 forcemove=0 names=""
+  local a del=0 force=0 move=0 forcemove=0 copy=0 forcecopy=0 names=""
   local -a pos
   pos=()
   for a in "$@"; do
@@ -715,13 +810,17 @@ rule_branch() {
       --move) move=1 ;;
       -D) del=1; force=1 ;;
       -M) forcemove=1 ;;
+      --copy) copy=1 ;;
+      -C) forcecopy=1 ;;
       --*) ;;
       -*)
         short_has "$a" d && del=1
         short_has "$a" D && { del=1; force=1; }
         short_has "$a" f && force=1
         short_has "$a" m && move=1
-        short_has "$a" M && forcemove=1 ;;
+        short_has "$a" M && forcemove=1
+        short_has "$a" c && copy=1
+        short_has "$a" C && forcecopy=1 ;;
       *) pos+=("$a") ;;
     esac
   done
@@ -730,6 +829,9 @@ rule_branch() {
   fi
   if [ "$forcemove" -eq 1 ] || { [ "$move" -eq 1 ] && [ "$force" -eq 1 ]; }; then
     deny "forcefield: blocked a forced branch rename (git branch -M), which overwrites any branch that already has the new name. Use git branch -m. $TAIL"
+  fi
+  if [ "$forcecopy" -eq 1 ] || { [ "$copy" -eq 1 ] && [ "$force" -eq 1 ]; }; then
+    deny "forcefield: blocked a forced branch copy (git branch -C), which overwrites any branch that already has the new name. Use git branch -c. $TAIL"
   fi
   if [ "$force" -eq 1 ] && [ "$del" -eq 0 ]; then
     for a in ${pos[@]+"${pos[@]}"}; do
@@ -816,5 +918,6 @@ trap on_exit EXIT
 
 json_string cwd; norm_path "$R"; CUR_DIR=${R:-.}
 ASSIGNMENTS=""
+EXPORTED=""
 analyze_string "$CMD" 0
 no_objection

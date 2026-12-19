@@ -26,21 +26,22 @@ This repository holds two editions of the plugin:
 
 | Command | Why | What Claude is told to do instead |
 |---|---|---|
-| `git push --force`, `-f`, a `+refspec` | overwrites remote commits | `git push --force-with-lease` |
+| `git push --force`, `-f`, a `+refspec` | overwrites remote commits | `git push --force-with-lease --force-if-includes` |
 | any force push, `--force-with-lease` included, to a protected branch | rewrites shared history | push a new branch, open a pull request |
 | deleting a protected branch on the remote (`--delete`, `:branch`) | removes a shared branch | ask the user |
-| `git push --mirror`, `--prune`, `--all --force` | deletes or rewrites many remote refs | push the branch you mean |
+| `git push --mirror`, `--prune`, `--all --force`, a forced `:` (matching) or wildcard refspec | deletes or rewrites many remote refs | push the branch you mean |
 | `git reset --hard` | discards uncommitted work | `git stash push --include-untracked` first, or `reset --keep` |
 | `git clean -f` (any form without `-n`) | deletes untracked files for good | `git clean -n`, then delete by name |
 | `git checkout .`, `git checkout -- .`, `git restore .`, wildcard pathspecs | discards every uncommitted change | stash, or restore single files |
 | `git checkout -f`, `git switch -f`, `--discard-changes` | discards changes to switch branch | commit or stash first |
-| `git branch -D`, `-d -f`, `-M`, `--force` on a protected branch | loses unmerged commits | `git branch -d` |
+| `git branch -D`, `-d -f`, `-M`, `-C`, `--force` on a protected branch | loses unmerged commits or overwrites a branch | `git branch -d`, `-m`, `-c` |
+| `git checkout -B`, `git switch -C` on a protected branch | resets a shared branch | check it out without resetting it |
 | `git stash drop`, `git stash clear` | deletes stashes | leave them |
 | `git rm -f .` and other wildcard force removals | deletes uncommitted changes | remove files by name |
 | `git reflog expire --expire=now`, `reflog delete`, `gc --prune=now`, `prune` | erases the way back | leave the reflog alone |
 | `git filter-branch`, `git filter-repo`, `update-ref -d` | rewrites or deletes refs directly | a decision for the user |
 | `git worktree remove --force` | deletes a worktree's uncommitted changes | commit or stash first |
-| `commit --no-verify` / `-n`, `push --no-verify`, `HUSKY=0`, `-c core.hooksPath=` | skips the repository's checks | fix what the checks report |
+| `commit --no-verify` / `-n`; `--no-verify` on `push`, `merge`, `pull`, `rebase`, `am`; `HUSKY=0`; `-c core.hooksPath=` | skips the repository's checks | fix what the checks report |
 
 Protected branches default to `main master trunk develop development production prod staging
 stable release release/* release-* releases/* hotfix/*`; change them with the plugin's
@@ -54,13 +55,14 @@ approves a command; when it has no objection, Claude Code's normal permission ru
 
 | Component | Where it runs | What it does |
 |---|---|---|
-| Hook (`hooks/forcefield.sh`) | Claude Code, Cowork | A `PreToolUse` hook on the Bash tool. Reads the command Claude is about to run, splits it into words the way the shell would (quotes, escapes, `&&`/`;`/`|` chains, subshells, here-documents, comments), looks through `sudo`, `env`, `timeout`, `xargs`, `eval`, `ssh` and `bash -c` wrappers, and blocks the commands above. To tell whether a push targets a protected branch it reads the `.git/HEAD` file of the repository the command runs in (following `cd` and `git -C`). |
+| Hook (`hooks/forcefield.sh`) | Claude Code, Cowork | A `PreToolUse` hook on the Bash tool. Reads the command Claude is about to run, splits it into words the way the shell would (quotes, escapes, `&&`/`;`/`|` chains, subshells, here-documents, comments), looks inside command substitutions (also within double quotes and unquoted here-documents) and through `sudo`, `env`, `timeout`, `xargs`, `eval`, `ssh` and `bash -c` wrappers, and blocks the commands above. To tell whether a push targets a protected branch it reads the `.git/HEAD` file of the repository the command runs in (following `cd` and `git -C`). |
 | `/forcefield:recover` (skill) | chat, Cowork, Claude Code | Finds and restores lost commits, branches, stashes and staged changes with the reflog and `git fsck`, always onto a new branch. Also triggers when you ask why a git command was blocked. |
 
 ## Install
 
-From the directory in Claude: **Customize → Plugins**, search for *Forcefield*. For development,
-from a checkout: `claude --plugin-dir ./forcefield`.
+The full edition is installed locally, from a checkout: `claude --plugin-dir ./forcefield`. The
+Claude directory lists the Markdown-only edition from `plugin/` (**Customize → Plugins**, search
+for *Forcefield*), which has no hook.
 
 Requirements: a `bash` on the machine (macOS and Linux have one; on Windows, Git for Windows
 provides Git Bash). The hook runs nothing else.
@@ -88,6 +90,9 @@ The hook is a guard rail, not a security boundary.
   not blocked.
 - It does not inspect the repository's state: `reset --hard` is blocked even in a clean tree,
   because the hook cannot know that without running git. Claude is told to stash first.
+- It does not read git configuration, so a configured push refspec (`remote.<name>.push`, or
+  `push.default=matching`) can make a plain `git push` update more branches than the command
+  shows.
 - Commands run through Claude Code's PowerShell tool on Windows are not checked; the hook is on
   the Bash tool.
 - On Windows the hook needs Git Bash. Without a `bash`, Claude Code cannot start the hook and
@@ -110,7 +115,7 @@ See [PRIVACY.md](PRIVACY.md).
 ## Test it
 
 ```bash
-bash tests/test_hook.sh              # 138 scenarios, including wrapped, chained and quoted commands
+bash tests/test_hook.sh              # 173 scenarios, including wrapped, chained and quoted commands
 python3 tests/check_submission.py    # the directory's pre-submission rules
 claude plugin validate .
 ```

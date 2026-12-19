@@ -83,6 +83,12 @@ expect deny  'git -C ../main-repo push --force' "$F"
 expect deny  'cd ../main-repo && git push --force-with-lease' "$F"
 expect deny  'git push --force' "$TMP/main-repo/sub"
 expect allow 'git push --tags origin'
+expect deny  'git push --force origin :'
+expect deny  'git push origin "+:"' "$F"
+expect deny  'git push --force-with-lease origin "refs/heads/*:refs/heads/*"' "$F"
+expect deny  'git push origin ":refs/heads/*"' "$F"
+expect allow 'git push origin :'
+expect allow 'git push origin "refs/heads/*:refs/heads/*"'
 # ---- wrappers, shells and chains
 expect deny  'sudo git push -f origin main'
 expect deny  'env GIT_TRACE=1 git push -f origin main'
@@ -102,6 +108,18 @@ expect deny  "g\"i\"t reset --hard"
 expect deny  'git \
   reset --hard'
 expect deny  'ssh build01 "git push --force origin main"'
+expect deny  'echo "$(git reset --hard)"'
+expect deny  'out="$(git stash drop 2>&1)"'
+expect deny  'echo "`git clean -fdx`"'
+expect deny  'git commit -m "see `git reset --hard`"'
+expect deny  'echo "$(echo "$(git push -f origin main)")"'
+expect deny  'cat <(git reset --hard)'
+expect deny  'echo hi > $(git reset --hard)'
+expect allow 'echo "$(git branch --show-current)"'
+expect allow 'echo "$((1+2))"'
+expect allow "git commit -m '\$(git reset --hard)'"
+expect allow 'diff <(git show HEAD:a.txt) a.txt'
+expect allow 'git log > "$(mktemp)"'
 expect allow 'echo "git push --force origin main"'
 expect allow "git commit -m 'never git reset --hard here'"
 expect allow 'grep -r "reset --hard" docs/'
@@ -111,6 +129,12 @@ expect allow 'git log --oneline -5 > /tmp/log.txt 2>&1'
 H='<''<'
 expect allow "git commit -F - ${H}EOF
 Do not run git reset --hard or git push --force
+EOF"
+expect deny  "git commit -F - ${H}EOF
+\$(git reset --hard)
+EOF"
+expect allow "git commit -F - ${H}'EOF'
+\$(git reset --hard)
 EOF"
 expect deny  "cat ${H}'EOF' > notes.txt
 hello
@@ -138,20 +162,29 @@ expect deny  'git checkout -f main'
 expect allow 'git checkout main'
 expect allow 'git checkout -b fix/typo'
 expect allow 'git checkout -- src/app.py'
+expect deny  'git checkout -B main origin/main' "$F"
+expect allow 'git checkout -B scratch'
 expect deny  'git restore .'
 expect deny  'git restore --worktree :/'
 expect deny  'git restore --source=HEAD~3 .'
 expect allow 'git restore --staged .'
 expect allow 'git restore src/app.py'
+expect allow 'git restore --source main src/app.py'
 expect deny  'git switch --discard-changes main'
 expect deny  'git switch -f main'
 expect allow 'git switch -c new-thing'
+expect deny  'git switch -C main origin/main' "$F"
+expect deny  'git switch --force-create=release/2.0' "$F"
+expect allow 'git switch -C scratch main'
 expect deny  'git branch -D old'
 expect deny  'git branch -d -f old'
 expect deny  'git branch --delete --force old'
 expect allow 'git branch -d merged-branch'
 expect deny  'git branch -M new-name'
 expect allow 'git branch -m new-name'
+expect deny  'git branch -C feature main'
+expect deny  'git branch --copy --force feature main'
+expect allow 'git branch -c feature feature-copy'
 expect deny  'git branch -f main HEAD~2'
 expect allow 'git branch -f scratch HEAD~2'
 expect allow 'git branch --show-current'
@@ -183,6 +216,12 @@ expect allow 'git commit -m "add -n flag docs"'
 expect allow 'git commit -am "update"'
 expect allow 'git commit --amend --no-edit'
 expect deny  'HUSKY=0 git commit -m "x"'
+expect deny  'export HUSKY=0 && git commit -m "x"'
+expect allow 'export FOO=1 && git commit -m "x"'
+expect deny  'git merge --no-verify feature'
+expect deny  'git rebase --no-verify main'
+expect deny  'git pull --no-verify'
+expect allow 'git merge --no-ff feature'
 expect deny  'git -c core.hooksPath=/dev/null commit -m "x"'
 expect allow 'git -c user.name=bot commit -m "x"'
 # ---- unrelated or harmless
