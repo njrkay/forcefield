@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Forcefield">
+  <rect x="0" y="0" width="128" height="128" rx="26" fill="#0f172a"/>
+  <path d="M64 18 L100 32 V62 C100 86 84 102 64 110 C44 102 28 86 28 62 V32 Z" fill="none" stroke="#38bdf8" stroke-width="7" stroke-linejoin="round"/>
+  <circle cx="52" cy="50" r="7" fill="#e2e8f0"/>
+  <circle cx="52" cy="82" r="7" fill="#e2e8f0"/>
+  <circle cx="78" cy="62" r="7" fill="#e2e8f0"/>
+  <path d="M52 57 V75 M52 62 C52 62 64 62 72 62" fill="none" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
+</svg>

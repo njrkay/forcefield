@@ -1,0 +1,18 @@
+{
+  "name": "forcefield",
+  "displayName": "Forcefield",
+  "version": "0.1.0",
+  "description": "Keeps Claude from running git commands that destroy work, and gets lost work back. One skill gives Claude the rules for force pushes, protected branches, reset --hard, clean -f, discarding changes, deleting branches and stashes, pruning the reflog and skipping hooks, each with the safe command to use instead. Another recovers lost commits, branches, stashes and staged changes with the reflog. Instructions only; nothing runs and nothing leaves your machine.",
+  "author": {
+    "name": "Karthik Renganathan",
+    "url": "https://github.com/njrkay"
+  },
+  "homepage": "https://github.com/njrkay/forcefield",
+  "repository": "https://github.com/njrkay/forcefield",
+  "documentationUrl": "https://github.com/njrkay/forcefield/blob/main/plugin/README.md",
+  "supportUrl": "https://github.com/njrkay/forcefield/issues",
+  "privacyPolicyUrl": "https://github.com/njrkay/forcefield/blob/main/PRIVACY.md",
+  "termsOfServiceUrl": "https://github.com/njrkay/forcefield/blob/main/LICENSE",
+  "license": "MIT",
+  "keywords": ["git", "safety", "force-push", "guardrails", "version-control", "recovery", "reflog"]
+}
