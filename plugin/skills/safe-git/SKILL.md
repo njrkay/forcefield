@@ -4,8 +4,8 @@ description: >-
   Rules for git commands that can destroy work: force pushes, pushes that delete remote
   branches, reset --hard, clean -f, checkout or restore of the whole tree, forced branch
   deletes, renames and resets (branch -D, -M, -f, checkout -B, switch -C), stash drop and
-  clear, reflog expiry and gc --prune=now, filter-branch and filter-repo, and skipping hooks
-  with --no-verify or HUSKY=0. Use before running or suggesting any of these; when the user
+  clear, reflog expiry and gc --prune=now, filter-branch and filter-repo, and skipping the
+  repository's commit checks with --no-verify. Use before running or suggesting any of these; when the user
   asks to force-push, discard or throw away changes, start over, or delete a branch; when a
   push is rejected as non-fast-forward; when a pre-commit or pre-push check fails; and when
   asked to undo, clean up, squash, rewrite or reset git history or the working tree. Not for
@@ -38,7 +38,7 @@ the repository's documentation or branch protection names. Find the current bran
 | `git push --delete`, `git push origin :branch` on a protected branch | removes a shared branch | ask the user |
 | `git push --mirror`, `git push --prune`, `git push --all --force`, a forced `:` (matching) or wildcard refspec | deletes or rewrites many remote refs at once | push the one branch you mean |
 | `git reset --hard` | discards every uncommitted change to tracked files; unstaged edits cannot be recovered | `git stash push --include-untracked` first; or `git reset --keep <commit>`, which keeps local changes and refuses if the reset would overwrite them; or `git reset --soft <commit>` to move the branch only |
-| `git clean -f`, `-fd`, `-fdx` | deletes untracked files, which git never had (`-x` also deletes ignored files such as `.env`) | `git clean -n` to list them, then delete specific files by name |
+| `git clean -f`, `-fd`, `-fdx` | deletes untracked files, which git never had (`-x` also deletes ignored files, such as local-only files) | `git clean -n` to list them, then delete specific files by name |
 | `git checkout .`, `git checkout -- .`, `git restore .`, wildcard pathspecs | discards unstaged edits to every file under the path (`git checkout HEAD -- .` and `git restore --staged --worktree .` discard staged changes too) | `git stash push --include-untracked`, or restore single files by name; `git restore --staged .` only unstages and is safe |
 | `git checkout -f`, `git switch -f`, `--discard-changes` | discards edits to switch branch | commit or stash first |
 | `git branch -D`, `git branch -d -f` | deletes unmerged commits | `git branch -d` (refuses unless merged) |
@@ -48,7 +48,7 @@ the repository's documentation or branch protection names. Find the current bran
 | `git reflog expire --expire=now`, `git reflog delete`, `git gc --prune=now`, `git prune` | erases the only way back after a mistake | leave the reflog and objects to expire on their own |
 | `git filter-branch`, `git filter-repo`, `git update-ref -d` | rewrites or deletes refs directly | a decision for the user |
 | `git worktree remove --force` | deletes the worktree's uncommitted changes | commit or stash, then remove without `--force` |
-| `git commit --no-verify` or `-n`; `--no-verify` on `git push`, `merge`, `pull` or `rebase`; `HUSKY=0`; `git -c core.hooksPath=…` | skips the repository's checks | fix what the checks report |
+| `git commit --no-verify` or `-n`; `--no-verify` on `git push`, `merge`, `pull` or `rebase`; switching the checks off with an environment variable or a git option | skips the repository's pre-commit and pre-push checks | fix what the checks report |
 
 A dry run is always fine: `git push --dry-run` (or `git push -n`) and `git clean -n`. Note that
 `-n` means a dry run only for those two: for `git commit`, `-n` is `--no-verify`.
@@ -58,7 +58,7 @@ A dry run is always fine: `git push --dry-run` (or `git push -n`) and `git clean
 A bare `--force-with-lease` only checks that the remote branch still matches your
 remote-tracking branch (`origin/<branch>`). If anything fetched in the background, such as an
 editor's auto-fetch, that check passes and the push can still overwrite commits you never saw.
-Add `--force-if-includes` (git 2.30 or later), which also refuses unless the remote tip is
+Add `--force-if-includes`, which also refuses unless the remote tip is
 already part of your local history, or name the commit you expect to replace:
 `git push --force-with-lease=<branch>:<expected-sha> origin <branch>`.
 
@@ -66,7 +66,7 @@ already part of your local history, or name the commit you expect to replace:
 
 "Updates were rejected because the tip of your current branch is behind its remote
 counterpart" means the remote branch has commits yours does not. Run `git fetch`, then
-`git log --oneline HEAD..@{upstream}` to see them.
+`git log --oneline HEAD..origin/<branch>` to see them.
 
 - If they are someone else's work, run `git pull --rebase` (or merge), resolve any conflicts,
   run the tests, and push again. Do not force.
