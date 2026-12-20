@@ -65,7 +65,7 @@ Stash commits are merge commits whose subject reads `WIP on <branch>: ...` or
 `On <branch>: <message>`; show the user `git stash show -p <sha>` before applying.
 ## 4. A branch that was force-pushed over
 
-Any clone that fetched the branch before the force push still has the old tip in the reflog of
+Any clone that synced the branch before the force push still has the old tip in the reflog of
 its remote-tracking branch:
 
 ```bash

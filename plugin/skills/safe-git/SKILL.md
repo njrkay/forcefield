@@ -56,8 +56,8 @@ A dry run is always fine: `git push --dry-run` (or `git push -n`) and `git clean
 ## Force-pushing your own branch
 
 A bare `--force-with-lease` only checks that the remote branch still matches your
-remote-tracking branch (`origin/<branch>`). If anything fetched in the background, such as an
-editor's auto-fetch, that check passes and the push can still overwrite commits you never saw.
+remote-tracking branch (`origin/<branch>`). If that remote-tracking branch was updated in the
+background, for example by an editor that syncs on its own, that check passes and the push can still overwrite commits you never saw.
 Add `--force-if-includes`, which also refuses unless the remote tip is
 already part of your local history, or name the commit you expect to replace:
 `git push --force-with-lease=<branch>:<expected-sha> origin <branch>`.
@@ -65,8 +65,8 @@ already part of your local history, or name the commit you expect to replace:
 ## When a push is rejected
 
 "Updates were rejected because the tip of your current branch is behind its remote
-counterpart" means the remote branch has commits yours does not. Run `git fetch`, then
-`git log --oneline HEAD..origin/<branch>` to see them.
+counterpart" means the remote branch has commits yours does not. Update `origin/<branch>`
+from the remote, then run `git log --oneline HEAD..origin/<branch>` to see them.
 
 - If they are someone else's work, run `git pull --rebase` (or merge), resolve any conflicts,
   run the tests, and push again. Do not force.
