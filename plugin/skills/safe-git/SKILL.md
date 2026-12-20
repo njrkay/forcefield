@@ -4,12 +4,12 @@ description: >-
   Rules for git commands that can destroy work: force pushes, pushes that delete remote
   branches, reset --hard, clean -f, checkout or restore of the whole tree, forced branch
   deletes, renames and resets (branch -D, -M, -f, checkout -B, switch -C), stash drop and
-  clear, reflog expiry and gc --prune=now, filter-branch and filter-repo, and skipping the
+  clear, reflog expiry and gc --prune=now, filter-branch and other history rewrites, and skipping the
   repository's commit checks with --no-verify. Use before running or suggesting any of these; when the user
   asks to force-push, discard or throw away changes, start over, or delete a branch; when a
   push is rejected as non-fast-forward; when a pre-commit or pre-push check fails; and when
   asked to undo, clean up, squash, rewrite or reset git history or the working tree. Not for
-  read-only git (status, log, diff), ordinary commits, pulls, merges or creating branches.
+  read-only git (status, log, diff), ordinary commits, merges or creating branches.
 allowed-tools: Read Glob Grep
 ---
 
@@ -46,7 +46,7 @@ the repository's documentation or branch protection names. Find the current bran
 | `git stash drop`, `git stash clear` | deletes saved work | leave stashes; `git stash list` shows them |
 | a forced `git rm` (with `-f`) of the whole tree or a wildcard | deletes files with uncommitted changes | remove files by name |
 | `git reflog expire --expire=now`, `git reflog delete`, `git gc --prune=now`, `git prune` | erases the only way back after a mistake | leave the reflog and objects to expire on their own |
-| `git filter-branch`, `git filter-repo`, `git update-ref -d` | rewrites or deletes refs directly | a decision for the user |
+| `git filter-branch` or any other history-rewriting tool; deleting a ref directly | rewrites or deletes refs directly | a decision for the user |
 | `git worktree remove --force` | deletes the worktree's uncommitted changes | commit or stash, then remove without `--force` |
 | `git commit --no-verify` or `-n`; `--no-verify` on `git push`, `merge`, `pull` or `rebase`; switching the checks off with an environment variable or a git option | skips the repository's pre-commit and pre-push checks | fix what the checks report |
 
@@ -56,8 +56,8 @@ A dry run is always fine: `git push --dry-run` (or `git push -n`) and `git clean
 ## Force-pushing your own branch
 
 A bare `--force-with-lease` only checks that the remote branch still matches your
-remote-tracking branch (`origin/<branch>`). If that remote-tracking branch was updated in the
-background, for example by an editor that syncs on its own, that check passes and the push can still overwrite commits you never saw.
+remote-tracking branch (`origin/<branch>`). If that remote-tracking branch moved
+without you looking at it, for example because another tool refreshed it, that check passes and the push can still overwrite commits you never saw.
 Add `--force-if-includes`, which also refuses unless the remote tip is
 already part of your local history, or name the commit you expect to replace:
 `git push --force-with-lease=<branch>:<expected-sha> origin <branch>`.
@@ -65,11 +65,11 @@ already part of your local history, or name the commit you expect to replace:
 ## When a push is rejected
 
 "Updates were rejected because the tip of your current branch is behind its remote
-counterpart" means the remote branch has commits yours does not. Update `origin/<branch>`
-from the remote, then run `git log --oneline HEAD..origin/<branch>` to see them.
+counterpart" means the remote branch has commits yours does not. Refresh `origin/<branch>`,
+then compare with `git log --oneline HEAD..origin/<branch>` to see them.
 
-- If they are someone else's work, run `git pull --rebase` (or merge), resolve any conflicts,
-  run the tests, and push again. Do not force.
+- If they are someone else's work, rebase onto `origin/<branch>` (or merge it), resolve any conflicts,
+  check that the tests still pass, and push again. Do not force.
 - If they are only the old versions of commits you amended or rebased yourself, on your own
   branch, push with `git push --force-with-lease --force-if-includes`. On a protected branch,
   push a new branch and open a pull request instead.
