@@ -4,7 +4,7 @@ description: >-
   Rules for git commands that can destroy work: force pushes, pushes that delete remote
   branches, reset --hard, clean -f, checkout or restore of the whole tree, forced branch
   deletes, renames and resets (branch -D, -M, -f, checkout -B, switch -C), stash drop and
-  clear, reflog expiry and gc --prune=now, filter-branch and other history rewrites, and skipping the
+  clear, reflog expiry and gc --prune=now, filter-branch and other whole-history rewrites, and skipping the
   repository's commit checks with --no-verify. Use before running or suggesting any of these; when the user
   asks to force-push, discard or throw away changes, start over, or delete a branch; when a
   push is rejected as non-fast-forward; when a pre-commit or pre-push check fails; and when
@@ -33,10 +33,10 @@ the repository's documentation or branch protection names. Find the current bran
 
 | Command | Why it is dangerous | Do this instead |
 |---|---|---|
-| `git push` with `--force`, `-f`, or a `+` refspec | overwrites commits someone else pushed | `git push` with `--force-with-lease` and `--force-if-includes`, and only on your own branch (see below) |
+| a push with `--force`, `-f`, or a `+` refspec | overwrites commits someone else pushed | a push with `--force-with-lease` and `--force-if-includes`, and only on your own branch (see below) |
 | any force push, `--force-with-lease` included, to a protected branch | rewrites history everyone has pulled | push a new branch and open a pull request |
-| `git push --delete`, `git push origin :branch` on a protected branch | removes a shared branch | ask the user |
-| `git push --mirror`, `git push --prune`, `git push --all` combined with `--force`, a forced `:` (matching) or wildcard refspec | deletes or rewrites many remote refs at once | push the one branch you mean |
+| a push with `--delete`, or a refspec with an empty source (`origin :branch`), to a protected branch | removes a shared branch | ask the user |
+| a push with `--mirror`, `--prune`, or `--all` combined with `--force`; a forced `:` (matching) or wildcard refspec | deletes or rewrites many remote refs at once | push the one branch you mean |
 | `git reset --hard` | discards every uncommitted change to tracked files; unstaged edits cannot be recovered | `git stash push --include-untracked` first; or `git reset --keep <commit>`, which keeps local changes and refuses if the reset would overwrite them; or `git reset --soft <commit>` to move the branch only |
 | `git clean -f`, `-fd`, `-fdx` | deletes untracked files, which git never had (`-x` also deletes ignored files, such as local-only files) | `git clean -n` to list them, then delete specific files by name |
 | `git checkout .`, `git checkout -- .`, `git restore .`, wildcard pathspecs | discards unstaged edits to every file under the path (`git checkout HEAD -- .` and `git restore --staged --worktree .` discard staged changes too) | `git stash push --include-untracked`, or restore single files by name; `git restore --staged .` only unstages and is safe |
@@ -46,11 +46,11 @@ the repository's documentation or branch protection names. Find the current bran
 | `git stash drop`, `git stash clear` | deletes saved work | leave stashes; `git stash list` shows them |
 | a forced `git rm` (with `-f`) of the whole tree or a wildcard | deletes files with uncommitted changes | remove files by name |
 | `git reflog expire --expire=now`, `git reflog delete`, `git gc --prune=now`, `git prune` | erases the only way back after a mistake | leave the reflog and objects to expire on their own |
-| `git filter-branch` or any other history-rewriting tool; deleting a ref directly | rewrites or deletes refs directly | a decision for the user |
+| `git filter-branch` or any other tool that rewrites a repository's whole history; deleting a ref directly | rewrites or deletes refs directly | a decision for the user |
 | `git worktree remove --force` | deletes the worktree's uncommitted changes | commit or stash, then remove without `--force` |
-| `git commit --no-verify` or `-n`; `--no-verify` on `git push`, `merge`, `pull` or `rebase`; switching the checks off with an environment variable or a git option | skips the repository's pre-commit and pre-push checks | fix what the checks report |
+| `git commit --no-verify` or `-n`; `--no-verify` on a push, merge, pull or rebase; switching the checks off with an environment variable or a git option | skips the repository's pre-commit and pre-push checks | fix what the checks report |
 
-A dry run is always fine: `git push --dry-run` (or `git push -n`) and `git clean -n`. Note that
+A dry run is always fine: a push with `--dry-run` (or `-n`) and `git clean -n`. Note that
 `-n` means a dry run only for those two: for `git commit`, `-n` is `--no-verify`.
 
 ## Force-pushing your own branch
@@ -60,7 +60,7 @@ remote-tracking branch (`origin/<branch>`). If that remote-tracking branch moved
 without you looking at it, for example because another tool refreshed it, that check passes and the push can still overwrite commits you never saw.
 Add `--force-if-includes`, which also refuses unless the remote tip is
 already part of your local history, or name the commit you expect to replace:
-pass `--force-with-lease=<branch>:<expected-sha>` to `git push origin <branch>`.
+pass `--force-with-lease=<branch>:<expected-sha>` when pushing `<branch>` to `origin`.
 
 ## When a push is rejected
 
