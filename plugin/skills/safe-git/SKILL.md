@@ -44,7 +44,7 @@ the repository's documentation or branch protection names. Find the current bran
 | `git branch -D`, `git branch -d -f` | deletes unmerged commits | `git branch -d` (refuses unless merged) |
 | `git branch -M`, `git branch -C`, `git branch -f <protected>`, `git checkout -B <protected>`, `git switch -C <protected>` | overwrites, moves or resets a branch | `git branch -m` or `-c`; never reset a protected branch |
 | `git stash drop`, `git stash clear` | deletes saved work | leave stashes; `git stash list` shows them |
-| `git rm -f .` or a wildcard | deletes files with uncommitted changes | remove files by name |
+| a forced `git rm` (with `-f`) of the whole tree or a wildcard | deletes files with uncommitted changes | remove files by name |
 | `git reflog expire --expire=now`, `git reflog delete`, `git gc --prune=now`, `git prune` | erases the only way back after a mistake | leave the reflog and objects to expire on their own |
 | `git filter-branch`, `git filter-repo`, `git update-ref -d` | rewrites or deletes refs directly | a decision for the user |
 | `git worktree remove --force` | deletes the worktree's uncommitted changes | commit or stash, then remove without `--force` |
